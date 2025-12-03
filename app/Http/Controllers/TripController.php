@@ -149,17 +149,25 @@ class TripController extends Controller
         /** @var User $user */
         $user = Auth::user();
 
-        // Check if user has active trip
-        $activeTrip = Trip::where('user_id', $user->user_id)
-            ->where('status', 'active')
-            ->first();
+       // ✅ GANTI bagian validasi di store() method (sekitar baris 115-123)
 
-        if ($activeTrip) {
-            return response()->json([
-                'success' => false,
-                'message' => 'You already have an active trip. Please complete it first.'
-            ], 422);
-        }
+// Check if user has active trip (including trips under review)
+$activeTrip = Trip::where('user_id', $user->user_id)
+    ->whereNotIn('status', ['completed', 'cancelled']) // ✅ Semua status kecuali completed/cancelled
+    ->first();
+
+if ($activeTrip) {
+    return response()->json([
+        'success' => false,
+        'message' => 'You already have an active trip. Please complete it first.',
+        'active_trip' => [
+            'trip_id' => $activeTrip->trip_id,
+            'trip_number' => $activeTrip->trip_number,
+            'destination' => $activeTrip->destination,
+            'status' => $activeTrip->status
+        ]
+    ], 422);
+}
 
         // Generate trip number
         $tripNumber = 'TRP-' . date('Ymd') . '-' . str_pad(Trip::count() + 1, 4, '0', STR_PAD_LEFT);

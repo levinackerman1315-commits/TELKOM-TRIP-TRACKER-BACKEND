@@ -246,62 +246,79 @@ class AdvanceController extends Controller
         }
     }
 
-    /**
-     * Get advance detail
-     * ✅ UPDATED: Include employee_nik in response
-     */
-    public function show($id)
-    {
-        try {
-            // Eager load trip & employee
-            $advance = Advance::with(['trip', 'employee'])
-                ->findOrFail($id);
-            
-            // Get employee (bisa dari relation employee atau trip->user)
-            $employee = $advance->employee ?? ($advance->trip ? $advance->trip->user : null);
-            
-            return response()->json([
-                'success' => true,
-                'data' => [
-                    'id' => $advance->advance_id,
-                    'advance_id' => $advance->advance_id,
-                    'advance_number' => $advance->advance_number,
-                    'trip_id' => $advance->trip_id,
-                    'trip_number' => $advance->trip->trip_number ?? null,
-                    'destination' => $advance->trip->destination ?? null,
-                    'employee_id' => $advance->requested_by,
-                    'employee_nik' => $employee ? $employee->nik : null, // ✅ ADDED
-                    'employee_name' => $employee ? $employee->name : null,
-                    'request_type' => $advance->request_type,
-                    'requested_amount' => $advance->requested_amount,
-                    'approved_amount' => $advance->approved_amount,
-                    'status' => $advance->status,
-                    'request_reason' => $advance->request_reason,
-                    'rejection_reason' => $advance->rejection_reason,
-                    'notes' => $advance->notes,
-                    'supporting_document_path' => $advance->supporting_document_path,
-                    'supporting_document_name' => $advance->supporting_document_name,
-                    'created_at' => $advance->created_at,
-                    'updated_at' => $advance->updated_at,
-                    'trip' => $advance->trip ? [
-                        'trip_number' => $advance->trip->trip_number,
-                        'destination' => $advance->trip->destination,
-                        'purpose' => $advance->trip->purpose,
-                        'start_date' => $advance->trip->start_date,
-                        'end_date' => $advance->trip->end_date,
-                        'status' => $advance->trip->status
-                    ] : null
-                ]
-            ]);
-            
-        } catch (\Exception $e) {
-            return response()->json([
-                'success' => false,
-                'message' => $e->getMessage()
-            ], 500);
-        }
+ /**
+ * Get advance detail
+ * ✅ UPDATED: Include user & extended trip info
+ */
+public function show($id)
+{
+    try {
+        // Eager load trip & employee
+        $advance = Advance::with(['trip.user', 'employee'])
+            ->findOrFail($id);
+        
+        // Get employee (bisa dari relation employee atau trip->user)
+        $employee = $advance->employee ?? ($advance->trip ? $advance->trip->user : null);
+        
+        return response()->json([
+            'success' => true,
+            'data' => [
+                'id' => $advance->advance_id,
+                'advance_id' => $advance->advance_id,
+                'advance_number' => $advance->advance_number,
+                'trip_id' => $advance->trip_id,
+                'trip_number' => $advance->trip->trip_number ?? null,
+                'destination' => $advance->trip->destination ?? null,
+                'employee_id' => $advance->requested_by,
+                'employee_nik' => $employee ? $employee->nik : null,
+                'employee_name' => $employee ? $employee->name : null,
+                'request_type' => $advance->request_type,
+                'requested_amount' => $advance->requested_amount,
+                'approved_amount' => $advance->approved_amount,
+                'status' => $advance->status,
+                'request_reason' => $advance->request_reason,
+                'rejection_reason' => $advance->rejection_reason,
+                'notes' => $advance->notes,
+                'supporting_document_path' => $advance->supporting_document_path,
+                'supporting_document_name' => $advance->supporting_document_name,
+                'created_at' => $advance->created_at,
+                'updated_at' => $advance->updated_at,
+                
+                // ✅ TAMBAH: Trip info lengkap dengan extended
+                'trip' => $advance->trip ? [
+                    'trip_number' => $advance->trip->trip_number,
+                    'destination' => $advance->trip->destination,
+                    'purpose' => $advance->trip->purpose,
+                    'start_date' => $advance->trip->start_date,
+                    'end_date' => $advance->trip->end_date,
+                    'extended_end_date' => $advance->trip->extended_end_date,      // ✅ TAMBAH
+                    'extension_reason' => $advance->trip->extension_reason,        // ✅ TAMBAH
+                    'status' => $advance->trip->status,
+                    'estimated_budget' => $advance->trip->estimated_budget
+                ] : null,
+                
+                // ✅ TAMBAH: User info lengkap
+                'user' => $employee ? [
+                    'user_id' => $employee->user_id,
+                    'name' => $employee->name,
+                    'email' => $employee->email,
+                    'nik' => $employee->nik,
+                    'phone' => $employee->phone,              // ✅ TAMBAH
+                    'department' => $employee->department,    // ✅ TAMBAH
+                    'position' => $employee->position,        // ✅ TAMBAH
+                    'bank_name' => $employee->bank_name,      // ✅ TAMBAH
+                    'bank_account' => $employee->bank_account // ✅ TAMBAH
+                ] : null
+            ]
+        ]);
+        
+    } catch (\Exception $e) {
+        return response()->json([
+            'success' => false,
+            'message' => $e->getMessage()
+        ], 500);
     }
-
+}
     /**
      * Approve advance (Finance Area)
      * ✅ UPDATED: Auto-create status history + notification

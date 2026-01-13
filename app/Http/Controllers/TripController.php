@@ -497,54 +497,63 @@ if ($activeTrip) {
         ]);
     }
 
-    /**
-     * Approve settlement (Finance Area)
-     * ✅ ADD NOTIFICATION!
-     */
-    public function approveByArea(Request $request, $id)
-    {
-        DB::beginTransaction();
-        try {
-            $trip = Trip::findOrFail($id);
-            
-            if ($trip->status !== 'awaiting_review') {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Trip is not awaiting review'
-                ], 422);
-            }
-            
-            $trip->status = 'under_review_regional';
-            $trip->save();
-            
-            TripStatusHistory::create([
-                'trip_id' => $trip->trip_id,
-                'old_status' => 'awaiting_review',
-                'new_status' => 'under_review_regional',
-                'changed_by' => Auth::id(),
-                'notes' => $request->notes ?? 'Approved by Finance Area',
-                'changed_at' => now()
-            ]);
-            
-            // ✅ CREATE NOTIFICATION!
-            NotificationHelper::tripStatusChanged($trip, 'under_review_regional');
-            
-            DB::commit();
-            
-            return response()->json([
-                'success' => true,
-                'message' => 'Settlement approved and forwarded to Finance Regional',
-                'data' => $trip
-            ]);
-            
-        } catch (\Exception $e) {
-            DB::rollBack();
+ /**
+ * Approve settlement (Finance Area)
+ * ✅ AUTO-VERIFY ALL RECEIPTS!
+ * ✅ ADD NOTIFICATION!
+ */
+public function approveByArea(Request $request, $id)
+{
+    DB::beginTransaction();
+    try {
+        $trip = Trip::findOrFail($id);
+        
+        if ($trip->status !== 'awaiting_review') {
             return response()->json([
                 'success' => false,
-                'message' => 'Failed to approve settlement: ' . $e->getMessage()
-            ], 500);
+                'message' => 'Trip is not awaiting review'
+            ], 422);
         }
+        
+        $trip->status = 'under_review_regional';
+        $trip->save();
+        
+        TripStatusHistory::create([
+            'trip_id' => $trip->trip_id,
+            'old_status' => 'awaiting_review',
+            'new_status' => 'under_review_regional',
+            'changed_by' => Auth::id(),
+            'notes' => $request->notes ?? 'Approved by Finance Area',
+            'changed_at' => now()
+        ]);
+        
+        // ✅ NEW: AUTO-VERIFY ALL RECEIPTS
+        Receipt::where('trip_id', $id)->update([
+            'is_verified' => true,
+            'verified_by' => Auth::id(),
+            'verified_at' => now(),
+            'verification_notes' => 'Auto-verified when settlement approved by Finance Area'
+        ]);
+        
+        // ✅ CREATE NOTIFICATION!
+        NotificationHelper::tripStatusChanged($trip, 'under_review_regional');
+        
+        DB::commit();
+        
+        return response()->json([
+            'success' => true,
+            'message' => 'Settlement approved and forwarded to Finance Regional',
+            'data' => $trip
+        ]);
+        
+    } catch (\Exception $e) {
+        DB::rollBack();
+        return response()->json([
+            'success' => false,
+            'message' => 'Failed to approve settlement: ' . $e->getMessage()
+        ], 500);
     }
+}
 
     /**
      * Reject settlement (Finance Area)

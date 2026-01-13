@@ -643,7 +643,85 @@ class UserController extends Controller
      * BULK UPLOAD USERS FROM EXCEL
      * ═══════════════════════════════════════════════════════════
      */
+/**
+ * Validate bulk upload WITHOUT creating users
+ * POST /api/users/bulk-validate
+ */
+public function validateBulkUpload(Request $request)
+{
+    try {
+        $users = $request->users;
+        
+        if (!is_array($users) || count($users) === 0) {
+            return response()->json([
+                'success' => false,
+                'message' => 'No users data provided'
+            ], 400);
+        }
 
+        $failedRows = [];
+        $validCount = 0;
+
+        // Get existing NIKs and Emails
+        $existingNiks = User::pluck('nik')->toArray();
+        $existingEmails = User::pluck('email')->toArray();
+
+        // Extract NIKs and Emails from uploaded data
+        $uploadedNiks = array_column($users, 'nik');
+        $uploadedEmails = array_column($users, 'email');
+
+        foreach ($users as $index => $userData) {
+            $rowNumber = $index + 2;
+            $errors = [];
+
+            // ✅ Check NIK duplicate in database
+            if (in_array($userData['nik'], $existingNiks)) {
+                $errors[] = "NIK '{$userData['nik']}' already exists";
+            }
+
+            // ✅ Check NIK duplicate in Excel
+            $nikOccurrences = array_keys($uploadedNiks, $userData['nik']);
+            if (count($nikOccurrences) > 1 && $nikOccurrences[0] === $index) {
+                $errors[] = "NIK '{$userData['nik']}' appears multiple times in Excel";
+            }
+
+            // ✅ Check Email duplicate in database
+            if (in_array($userData['email'], $existingEmails)) {
+                $errors[] = "Email '{$userData['email']}' already exists";
+            }
+
+            // ✅ Check Email duplicate in Excel
+            $emailOccurrences = array_keys($uploadedEmails, $userData['email']);
+            if (count($emailOccurrences) > 1 && $emailOccurrences[0] === $index) {
+                $errors[] = "Email '{$userData['email']}' appears multiple times in Excel";
+            }
+
+            if (count($errors) > 0) {
+                $failedRows[] = [
+                    'row' => $rowNumber,
+                    'data' => $userData,
+                    'errors' => $errors
+                ];
+            } else {
+                $validCount++;
+            }
+        }
+
+        return response()->json([
+            'success' => true,
+            'valid_count' => $validCount,
+            'invalid_count' => count($failedRows),
+            'failed_rows' => $failedRows
+        ]);
+
+    } catch (\Exception $e) {
+        Log::error('Bulk validate error: ' . $e->getMessage());
+        return response()->json([
+            'success' => false,
+            'message' => 'Validation failed: ' . $e->getMessage()
+        ], 500);
+    }
+}
     /**
      * Bulk create users from Excel upload
      * POST /api/users/bulk-create

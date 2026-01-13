@@ -171,6 +171,7 @@ Route::prefix('trips')->group(function () {
         Route::get('/check-email', [UserController::class, 'checkEmail']);
         
         // 🆕 BULK UPLOAD ROUTE (HARUS SEBELUM /{id})
+        Route::post('/bulk-validate', [UserController::class, 'validateBulkUpload']); // ✅ TAMBAH INI!
         Route::post('/bulk-create', [UserController::class, 'bulkCreate']);
         
         // CRUD operations
